@@ -1,195 +1,224 @@
-
 import streamlit as st
 import pandas as pd
 import plotly.express as px
 import os
 
-# --------------------------------------------------
-# 1. PAGE CONFIGURATION
-# --------------------------------------------------
+# =========================================================
+# 1. CONFIGURATION
+# =========================================================
 
 st.set_page_config(
-    page_title="RouteRanker | Transit Analytics",
-    page_icon="🚌",
+    page_title="RouteRanker | Transit Intelligence",
+    page_icon="📊",
     layout="wide"
 )
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(BASE, "data")
 
-CITIES = [
-    "delhi", "hyderabad", "bengaluru",
-    "chennai", "mumbai", "pune"
-]
+MODEL_RESULTS = os.path.join(DATA, "model_results")
+INFERENCE = os.path.join(DATA, "inference")
+PROCESSED = os.path.join(DATA, "processed")
 
-MODEL_PATH = os.path.join(BASE, "data", "model_results")
-INFERENCE_PATH = os.path.join(BASE, "data", "inference")
-PROCESSED_PATH = os.path.join(BASE, "data", "processed")
+CITIES = ["delhi", "hyderabad", "bengaluru",
+          "chennai", "mumbai", "pune"]
 
-# --------------------------------------------------
-# 2. CUSTOM DESIGN
+# =========================================================
+# 2. VISUAL DESIGN
+# =========================================================
 
 st.markdown("""
 <style>
+
 .stApp {
-    background: #0B1220;
-    color: #E6EDF7;
+    background-color: #F4F6FA;
+    color: #17233B;
 }
-[data-testid="stAppViewContainer"] {
-    background: #0B1220;
-}
+
 [data-testid="stHeader"] {
-    background: #0B1220;
+    background-color: #F4F6FA;
 }
+
 [data-testid="stSidebar"] {
-    background: #111D30;
-    border-right: 1px solid #26364A;
+    background-color: #FFFFFF;
+    border-right: 1px solid #E2E8F0;
 }
+
 [data-testid="stSidebar"] * {
-    color: #E6EDF7;
+    color: #24344D !important;
 }
+
 .block-container {
-    max-width: 1450px;
-    padding-top: 2rem;
+    max-width: 1500px;
+    padding-top: 1.8rem;
     padding-bottom: 3rem;
 }
-h1, h2, h3 {
-    color: #F1F5FB !important;
-    font-weight: 700;
+
+h1, h2, h3, h4 {
+    color: #17233B !important;
 }
-p, label {
-    color: #C5D1E2;
+
+p, label, span {
+    color: #43516A;
 }
+
 [data-testid="stMetric"] {
-    background: #16243A !important;
-    border: 1px solid #2B405C !important;
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
     border-radius: 15px;
-    padding: 22px;
+    padding: 20px;
+    box-shadow: 0 3px 10px rgba(20,40,80,0.04);
 }
+
 [data-testid="stMetricLabel"] {
-    color: #9FB2CC !important;
+    color: #64748B !important;
 }
+
 [data-testid="stMetricValue"] {
-    color: #35C6B4 !important;
+    color: #2563EB !important;
 }
+
 [data-testid="stDataFrame"] {
-    border: 1px solid #2B405C;
+    background-color: #FFFFFF;
     border-radius: 12px;
 }
-.stSelectbox, .stMultiSelect {
-    border-radius: 10px;
-}
-.stButton > button {
-    background: #167D89;
+
+.stButton button {
+    background-color: #2563EB;
     color: white;
-    border: 1px solid #35C6B4;
-    border-radius: 9px;
+    border-radius: 10px;
+    border: none;
 }
+
 hr {
-    border-color: #26364A;
+    border-color: #DCE3EC;
 }
+
 </style>
 """, unsafe_allow_html=True)
 
-px.defaults.template = "plotly_dark"
+px.defaults.template = "plotly_white"
 px.defaults.color_discrete_sequence = [
-    "#35C6B4", "#4F8CFF", "#F5B84B",
-    "#A78BFA", "#F07F8B", "#63C7E8"
+    "#2563EB", "#14B8A6", "#F59E0B",
+    "#8B5CF6", "#F43F5E", "#0891B2"
 ]
 
+# =========================================================
+# 3. FUNCTIONS
+# =========================================================
 
-def show_chart(fig):
+@st.cache_data
+def load_csv(path):
+    try:
+        if os.path.exists(path):
+            return pd.read_csv(path)
+    except Exception:
+        pass
+    return pd.DataFrame()
+
+
+def city_path(folder, city, filename):
+    return os.path.join(folder, city, filename)
+
+
+def get_routes(city):
+    return load_csv(
+        city_path(PROCESSED, city, "route_profile.csv")
+    )
+
+
+def get_hourly(city):
+    return load_csv(
+        city_path(PROCESSED, city, "hourly_trip_counts.csv")
+    )
+
+
+def get_inference(filename):
+    return load_csv(os.path.join(INFERENCE, filename))
+
+
+def get_model_result(filename):
+    return load_csv(os.path.join(MODEL_RESULTS, filename))
+
+
+def find_column(df, candidates):
+    for candidate in candidates:
+        if candidate in df.columns:
+            return candidate
+    return None
+
+
+def chart(fig):
     fig.update_layout(
-        template="plotly_dark",
-        autosize=True,
+        template="plotly_white",
         height=430,
-        margin=dict(l=45, r=25, t=65, b=90),
-        paper_bgcolor="#0B1220",
-        plot_bgcolor="#111D30",
-        font=dict(color="#E6EDF7", size=12),
-        legend=dict(
-            orientation="h",
-            yanchor="top",
-            y=-0.22,
-            xanchor="left",
-            x=0
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        font=dict(
+            color="#26354D",
+            size=13
+        ),
+        title_font=dict(
+            color="#17233B",
+            size=18
+        ),
+        margin=dict(
+            l=45,
+            r=25,
+            t=70,
+            b=80
         )
     )
 
     fig.update_xaxes(
-        automargin=True,
-        gridcolor="#26364A"
+        color="#43516A",
+        gridcolor="#E5EAF2",
+        automargin=True
     )
+
     fig.update_yaxes(
-        automargin=True,
-        gridcolor="#26364A"
+        color="#43516A",
+        gridcolor="#E5EAF2",
+        automargin=True
     )
 
     st.plotly_chart(
         fig,
-        use_container_width=True,
-        config={"responsive": True, "displayModeBar": False}
+        use_container_width=True
     )
 
-# End custom design
 
-# 3. DATA LOADING
-# --------------------------------------------------
-
-@st.cache_data
-def load_csv(path):
-    if os.path.exists(path):
-        return pd.read_csv(path)
-    return pd.DataFrame()
+def section_title(title, subtitle=None):
+    st.markdown(f"## {title}")
+    if subtitle:
+        st.caption(subtitle)
 
 
-def city_file(folder, city, filename):
-    return os.path.join(folder, city, filename)
+def safe_metric_columns(df, candidates):
+    return [
+        c for c in candidates
+        if c in df.columns
+    ]
 
 
-def model_file(filename):
-    return os.path.join(MODEL_PATH, filename)
+# =========================================================
+# 4. SIDEBAR
+# =========================================================
 
+st.sidebar.markdown("""
+# RouteRanker
 
-def inference_file(filename):
-    return os.path.join(INFERENCE_PATH, filename)
+### Transit Intelligence Platform
+""")
 
-
-def get_route_data(city):
-    path = city_file(
-        PROCESSED_PATH, city, "route_profile.csv"
-    )
-    return load_csv(path)
-
-
-def get_hourly_data(city):
-    path = city_file(
-        PROCESSED_PATH, city, "hourly_trip_counts.csv"
-    )
-    return load_csv(path)
-
-
-def get_cluster_data(city, algorithm):
-    if algorithm == "K-Means":
-        filename = f"{city}_kmeans_inference.csv"
-    else:
-        filename = f"{city}_dbscan_inference.csv"
-
-    return load_csv(inference_file(filename))
-
-
-# --------------------------------------------------
-# 4. SIDEBAR NAVIGATION
-# --------------------------------------------------
-
-st.sidebar.title("🚌 RouteRanker")
-st.sidebar.caption("AI-Powered Public Transit Route Optimization")
+st.sidebar.markdown("---")
 
 page = st.sidebar.radio(
-    "Dashboard Navigation",
+    "NAVIGATION",
     [
-        "Home",
+        "Overview",
         "Dataset Overview",
-        "Exploratory Data Analysis",
+        "Exploratory Analysis",
         "Route Analysis",
         "Clustering Results",
         "Model Predictions",
@@ -205,102 +234,175 @@ city = st.sidebar.selectbox(
     format_func=lambda x: x.title()
 )
 
-st.sidebar.divider()
-st.sidebar.caption("Data from RouteRanker Modules 1–6")
+st.sidebar.markdown("---")
+st.sidebar.caption("Public Transit Analysis | Modules 1–7")
 
-# Load selected city data
-routes = get_route_data(city)
-hourly = get_hourly_data(city)
+routes = get_routes(city)
+hourly = get_hourly(city)
 
-# --------------------------------------------------
-# 5. HOME
-# --------------------------------------------------
+# =========================================================
+# 5. OVERVIEW
+# =========================================================
 
-if page == "Home":
+if page == "Overview":
 
-    st.title("🚌 RouteRanker")
-    st.subheader("AI-Powered Public Transit Route Optimization")
+    st.markdown(
+        "<div style='text-align:center;'>"
+        "<p style='color:#0F766E;letter-spacing:4px;"
+        "font-weight:bold;'>TRANSIT INTELLIGENCE PLATFORM</p>"
+        "</div>",
+        unsafe_allow_html=True
+    )
 
-    st.markdown("""
-    Welcome to RouteRanker!
+    st.markdown(
+        "<h1 style='text-align:center;color:#17233B;'>"
+        "RouteRanker</h1>",
+        unsafe_allow_html=True
+    )
 
-    This dashboard brings together public transportation
-    data analysis, machine learning results and hypothetical
-    route schedule simulations for six Indian cities.
+    st.markdown(
+        "<p style='text-align:center;font-size:18px;'>"
+        "AI-Powered Public Transit Route Analysis & Optimization"
+        "</p>",
+        unsafe_allow_html=True
+    )
 
-    Explore route information, clustering results,
-    model predictions and optimization scenarios.
-    """)
-
-    st.divider()
+    st.markdown("---")
 
     total_routes = 0
     total_trips = 0
 
+    city_route_counts = []
+    city_trip_counts = []
+
     for c in CITIES:
-        df = get_route_data(c)
 
-        if not df.empty:
-            total_routes += len(df)
+        df = get_routes(c)
 
-            if "total_trips" in df.columns:
-                total_trips += df["total_trips"].fillna(0).sum()
+        route_count = len(df)
+        trip_count = 0
 
-    col1, col2, col3 = st.columns(3)
+        if not df.empty and "total_trips" in df.columns:
+            trip_count = df["total_trips"].fillna(0).sum()
 
-    col1.metric("Cities Covered", len(CITIES))
+        total_routes += route_count
+        total_trips += trip_count
+
+        city_route_counts.append(route_count)
+        city_trip_counts.append(trip_count)
+
+    selected_routes = len(routes)
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric("Cities Covered", "6")
     col2.metric("Total Routes", f"{total_routes:,}")
-    col3.metric("Scheduled Trips", f"{total_trips:,.0f}")
+    col3.metric("Selected City Routes", f"{selected_routes:,}")
+    col4.metric("Scheduled Trips", f"{total_trips:,.0f}")
 
-    st.divider()
+    st.markdown("---")
 
-    st.subheader("Project Coverage")
+    left, right = st.columns([2, 1])
 
-    overview = pd.DataFrame({
-        "City": [c.title() for c in CITIES],
-        "Routes": [
-            len(get_route_data(c)) for c in CITIES
-        ]
-    })
+    with left:
 
-    fig = px.bar(
-        overview,
-        x="City",
-        y="Routes",
-        color="City",
-        title="Route Distribution Across Six Cities"
-    )
+        section_title("Route Distribution")
 
-    show_chart(fig)
+        overview_df = pd.DataFrame({
+            "City": [c.title() for c in CITIES],
+            "Routes": city_route_counts
+        })
+
+        fig = px.bar(
+            overview_df,
+            x="City",
+            y="Routes",
+            color="City",
+            text="Routes",
+            title="Routes Across Six Cities"
+        )
+
+        chart(fig)
+
+    with right:
+
+        section_title("Selected City")
+
+        st.metric("City", city.title())
+        st.metric("Route Records", f"{len(routes):,}")
+
+        st.info(
+            "The project analyses scheduled public transit "
+            "service data."
+        )
+
+    st.markdown("---")
+
+    section_title("Project Modules")
+
+    c1, c2, c3 = st.columns(3)
+
+    with c1:
+        st.markdown("### Data Collection")
+        st.write("GTFS datasets from six Indian cities.")
+
+    with c2:
+        st.markdown("### Data Analysis")
+        st.write("EDA, feature engineering and route analysis.")
+
+    with c3:
+        st.markdown("### Machine Learning")
+        st.write("K-Means, DBSCAN, Random Forest and XGBoost.")
+
+    c4, c5, c6 = st.columns(3)
+
+    with c4:
+        st.markdown("### Route Inference")
+        st.write("Cluster assignment and route review.")
+
+    with c5:
+        st.markdown("### Scenario Simulation")
+        st.write("Hypothetical schedule adjustments.")
+
+    with c6:
+        st.markdown("### Comparison")
+        st.write("Current and simulated metrics.")
+
+    st.markdown("---")
 
     st.info(
-        "This project analyses scheduled public transport "
-        "services. Scheduled trips do not represent actual "
-        "passenger counts or occupancy."
+        "Scheduled trips represent service supply. They do not "
+        "represent actual passengers, occupancy or demand."
     )
 
-# --------------------------------------------------
+# =========================================================
 # 6. DATASET OVERVIEW
-# --------------------------------------------------
+# =========================================================
 
 elif page == "Dataset Overview":
 
     st.title("Dataset Overview")
-    st.write(f"Selected City: **{city.title()}**")
 
     if routes.empty:
+
         st.warning("Route dataset not found.")
+
     else:
 
-        col1, col2 = st.columns(2)
+        col1, col2, col3 = st.columns(3)
 
-        col1.metric("Total Records", f"{len(routes):,}")
-        col2.metric("Total Features", len(routes.columns))
+        col1.metric("Records", f"{len(routes):,}")
+        col2.metric("Features", len(routes.columns))
+        col3.metric("Selected City", city.title())
 
-        st.subheader("Dataset Preview")
-        st.dataframe(routes.head(100), use_container_width=True)
+        section_title("Dataset Preview")
 
-        st.subheader("Column Information")
+        st.dataframe(
+            routes.head(100),
+            use_container_width=True
+        )
+
+        section_title("Feature Information")
 
         info = pd.DataFrame({
             "Column": routes.columns,
@@ -308,200 +410,281 @@ elif page == "Dataset Overview":
             "Missing Values": routes.isnull().sum().values
         })
 
-        st.dataframe(info, use_container_width=True)
+        st.dataframe(
+            info,
+            use_container_width=True
+        )
 
-        st.subheader("Statistical Summary")
+        section_title("Statistical Summary")
 
         st.dataframe(
             routes.describe(include="all").fillna(""),
             use_container_width=True
         )
 
-        st.subheader("Filter Routes")
+        section_title("Search Routes")
 
         if "route_id" in routes.columns:
-            selected_route = st.text_input(
-                "Search Route ID"
-            )
+
+            search = st.text_input("Search Route ID")
 
             filtered = routes.copy()
 
-            if selected_route:
+            if search:
                 filtered = filtered[
-                    filtered["route_id"].astype(str)
-                    .str.contains(selected_route, case=False, na=False)
+                    filtered["route_id"]
+                    .astype(str)
+                    .str.contains(search, case=False, na=False)
                 ]
 
-            st.dataframe(filtered, use_container_width=True)
+            st.dataframe(
+                filtered,
+                use_container_width=True
+            )
 
-# --------------------------------------------------
-# 7. EXPLORATORY DATA ANALYSIS
-# --------------------------------------------------
+# =========================================================
+# 7. EXPLORATORY ANALYSIS
+# =========================================================
 
-elif page == "Exploratory Data Analysis":
+elif page == "Exploratory Analysis":
 
     st.title("Exploratory Data Analysis")
 
     if routes.empty:
-        st.warning("Route dataset not available.")
+
+        st.warning("Route dataset unavailable.")
+
     else:
 
-        st.subheader("Scheduled Trips Distribution")
+        if "total_trips" in routes.columns:
 
-        fig = px.histogram(
-            routes,
-            x="total_trips",
-            nbins=30,
-            title="Distribution of Scheduled Trips per Route"
-        )
+            section_title("Scheduled Trips Distribution")
 
-        show_chart(fig)
+            fig = px.histogram(
+                routes,
+                x="total_trips",
+                nbins=30,
+                title="Scheduled Trips per Route"
+            )
 
-        st.subheader("Stops Distribution")
+            chart(fig)
 
-        fig = px.histogram(
-            routes,
-            x="total_stops",
-            nbins=30,
-            title="Distribution of Stops per Route"
-        )
+        if "total_stops" in routes.columns:
 
-        show_chart(fig)
+            section_title("Route Stop Distribution")
 
-        st.subheader("Trips vs Stops")
+            fig = px.histogram(
+                routes,
+                x="total_stops",
+                nbins=30,
+                title="Distribution of Stops"
+            )
 
-        fig = px.scatter(
-            routes,
-            x="total_stops",
-            y="total_trips",
-            hover_data=["route_id"],
-            title="Relationship Between Stops and Scheduled Trips"
-        )
+            chart(fig)
 
-        show_chart(fig)
+        if {"total_trips", "total_stops"}.issubset(routes.columns):
 
-        st.subheader("Scheduled Trips by Service Hour")
+            section_title("Trips vs Stops")
+
+            fig = px.scatter(
+                routes,
+                x="total_stops",
+                y="total_trips",
+                hover_data=[
+                    c for c in ["route_id"]
+                    if c in routes.columns
+                ],
+                title="Stops vs Scheduled Trips"
+            )
+
+            chart(fig)
 
         if not hourly.empty:
 
-            hourly_summary = (
-                hourly.groupby("departure_service_hour")["trip_count"]
-                .sum()
-                .reset_index()
-                .sort_values("departure_service_hour")
+            section_title("Scheduled Trips by Service Hour")
+
+            hour_col = find_column(
+                hourly,
+                ["departure_service_hour", "hour"]
             )
 
-            fig = px.line(
-                hourly_summary,
-                x="departure_service_hour",
-                y="trip_count",
-                markers=True,
-                title="Scheduled Trips by Service Hour"
+            count_col = find_column(
+                hourly,
+                ["trip_count", "total_trips", "count"]
             )
 
-            show_chart(fig)
+            if hour_col and count_col:
 
-        else:
-            st.info("Hourly trip data is unavailable.")
+                summary = (
+                    hourly.groupby(hour_col)[count_col]
+                    .sum()
+                    .reset_index()
+                    .sort_values(hour_col)
+                )
+
+                fig = px.line(
+                    summary,
+                    x=hour_col,
+                    y=count_col,
+                    markers=True,
+                    title="Scheduled Trips by Hour"
+                )
+
+                chart(fig)
 
         numeric = routes.select_dtypes(include="number")
 
         if len(numeric.columns) > 1:
 
-            st.subheader("Feature Correlation")
+            section_title("Correlation Analysis")
 
             fig = px.imshow(
                 numeric.corr(),
                 text_auto=True,
                 aspect="auto",
-                title="Correlation Between Numerical Features"
+                title="Numeric Feature Correlation"
             )
 
-            show_chart(fig)
+            chart(fig)
 
-# --------------------------------------------------
+# =========================================================
 # 8. ROUTE ANALYSIS
-# --------------------------------------------------
+# =========================================================
 
 elif page == "Route Analysis":
 
     st.title("Route Analysis")
 
     if routes.empty:
-        st.warning("Route data not available.")
+
+        st.warning("Route data unavailable.")
+
     else:
 
-        st.subheader(f"Route Details – {city.title()}")
+        if "total_trips" in routes.columns:
 
-        min_trips = float(routes["total_trips"].fillna(0).min())
-        max_trips = float(routes["total_trips"].fillna(0).max())
-
-        trip_range = st.slider(
-            "Filter by Scheduled Trips",
-            min_value=min_trips,
-            max_value=max_trips,
-            value=(min_trips, max_trips)
-        )
-
-        filtered = routes[
-            routes["total_trips"].fillna(0).between(
-                trip_range[0], trip_range[1]
+            min_trips = float(
+                routes["total_trips"].fillna(0).min()
             )
-        ]
 
-        st.metric("Matching Routes", len(filtered))
+            max_trips = float(
+                routes["total_trips"].fillna(0).max()
+            )
 
-        st.dataframe(filtered, use_container_width=True)
+            if min_trips < max_trips:
 
-        st.subheader("Top Routes by Scheduled Trips")
+                trip_range = st.slider(
+                    "Scheduled Trips Range",
+                    min_value=min_trips,
+                    max_value=max_trips,
+                    value=(min_trips, max_trips)
+                )
 
-        top_routes = routes.nlargest(10, "total_trips")
+                filtered = routes[
+                    routes["total_trips"]
+                    .fillna(0)
+                    .between(trip_range[0], trip_range[1])
+                ]
 
-        fig = px.bar(
-            top_routes,
-            x="route_id",
-            y="total_trips",
-            title="Top 10 Routes by Scheduled Trips"
-        )
+            else:
 
-        show_chart(fig)
+                filtered = routes.copy()
 
-# --------------------------------------------------
+            st.metric("Matching Routes", len(filtered))
+
+            st.dataframe(
+                filtered,
+                use_container_width=True
+            )
+
+            section_title("Top Routes by Scheduled Trips")
+
+            top = routes.nlargest(
+                min(20, len(routes)),
+                "total_trips"
+            )
+
+            if "route_id" in top.columns:
+
+                fig = px.bar(
+                    top,
+                    x="route_id",
+                    y="total_trips",
+                    title="Top Routes by Scheduled Trips"
+                )
+
+                chart(fig)
+
+        else:
+
+            st.info("Scheduled trip feature is unavailable.")
+
+        if "total_stops" in routes.columns:
+
+            section_title("Route Stops")
+
+            fig = px.histogram(
+                routes,
+                x="total_stops",
+                title="Distribution of Route Stops"
+            )
+
+            chart(fig)
+
+# =========================================================
 # 9. CLUSTERING RESULTS
-# --------------------------------------------------
+# =========================================================
 
 elif page == "Clustering Results":
 
-    st.title("Route Clustering Results")
+    st.title("Clustering Results")
 
     algorithm = st.radio(
-        "Select Clustering Algorithm",
+        "Algorithm",
         ["K-Means", "DBSCAN"],
         horizontal=True
     )
 
-    cluster_df = get_cluster_data(city, algorithm)
+    if algorithm == "K-Means":
 
-    if cluster_df.empty:
-        st.warning("Clustering inference file not found.")
-    else:
-
-        cluster_column = (
-            "KMeans_Inference_Cluster"
-            if algorithm == "K-Means"
-            else "DBSCAN_Inference_Cluster"
+        cluster_df = get_inference(
+            f"{city}_kmeans_inference.csv"
         )
 
-        cluster_df[cluster_column] = (
-            cluster_df[cluster_column].astype(str)
+        cluster_col = "KMeans_Inference_Cluster"
+
+    else:
+
+        cluster_df = get_inference(
+            f"{city}_dbscan_inference.csv"
+        )
+
+        cluster_col = "DBSCAN_Inference_Cluster"
+
+    if cluster_df.empty:
+
+        st.warning("Clustering data not found.")
+
+    elif cluster_col not in cluster_df.columns:
+
+        st.error(
+            f"Expected cluster column '{cluster_col}' not found."
+        )
+
+        st.dataframe(cluster_df)
+
+    else:
+
+        cluster_df[cluster_col] = (
+            cluster_df[cluster_col].astype(str)
         )
 
         st.metric("Routes Analysed", len(cluster_df))
 
-        st.subheader(f"{algorithm} Cluster Distribution")
+        section_title("Cluster Distribution")
 
         counts = (
-            cluster_df[cluster_column]
+            cluster_df[cluster_col]
             .value_counts()
             .rename_axis("Cluster")
             .reset_index(name="Routes")
@@ -512,352 +695,531 @@ elif page == "Clustering Results":
             x="Cluster",
             y="Routes",
             color="Cluster",
+            text="Routes",
             title=f"{algorithm} Cluster Distribution"
         )
 
-        show_chart(fig)
+        chart(fig)
 
-        selected_cluster = st.multiselect(
+        selected_clusters = st.multiselect(
             "Select Clusters",
-            sorted(cluster_df[cluster_column].unique()),
-            default=sorted(cluster_df[cluster_column].unique())
+            sorted(cluster_df[cluster_col].unique()),
+            default=sorted(cluster_df[cluster_col].unique())
         )
 
         filtered = cluster_df[
-            cluster_df[cluster_column].isin(selected_cluster)
+            cluster_df[cluster_col].isin(selected_clusters)
         ]
 
-        st.subheader("Cluster Visualization")
+        if {"total_trips", "total_stops"}.issubset(filtered.columns):
 
-        fig = px.scatter(
-            filtered,
-            x="total_trips",
-            y="total_stops",
-            color=cluster_column,
-            hover_data=["route_id"],
-            title=f"{algorithm}: Routes by Cluster"
-        )
+            section_title("Cluster Visualization")
 
-        show_chart(fig)
-
-        st.subheader("Cluster Records")
-
-        st.dataframe(filtered, use_container_width=True)
-
-        if algorithm == "DBSCAN":
-            noise_count = (
-                cluster_df[cluster_column] == "-1"
-            ).sum()
-
-            st.info(
-                f"DBSCAN unassigned/noise records: {noise_count}. "
-                "These are records for review, not confirmed inefficient routes."
+            fig = px.scatter(
+                filtered,
+                x="total_stops",
+                y="total_trips",
+                color=cluster_col,
+                hover_data=[
+                    c for c in ["route_id"]
+                    if c in filtered.columns
+                ],
+                title="Routes by Cluster"
             )
 
-# --------------------------------------------------
+            chart(fig)
+
+        section_title("Cluster Records")
+
+        st.dataframe(
+            filtered,
+            use_container_width=True
+        )
+
+        if algorithm == "DBSCAN":
+
+            noise = (cluster_df[cluster_col] == "-1").sum()
+
+            st.info(
+                f"Unassigned/noise routes: {noise}. "
+                "These routes require further review and are not "
+                "automatically inefficient."
+            )
+
+# =========================================================
 # 10. MODEL PREDICTIONS
-# --------------------------------------------------
+# =========================================================
 
 elif page == "Model Predictions":
 
     st.title("Machine Learning Predictions")
 
-    predictions = load_csv(
-        model_file("classification_predictions.csv")
+    predictions = get_model_result(
+        "classification_predictions.csv"
     )
 
-    comparison = load_csv(
-        model_file("classification_comparison.csv")
+    comparison = get_model_result(
+        "classification_comparison.csv"
     )
 
     if predictions.empty:
+
         st.warning("Classification predictions not found.")
+
     else:
 
-        selected_predictions = predictions[
-            predictions["city"].astype(str).str.lower() == city
-        ]
-
-        st.subheader("Classification Results")
-
-        st.caption(
-            "These are test-set predictions from models trained "
-            "using proxy labels derived from scheduled-trip frequency."
+        city_col = find_column(
+            predictions,
+            ["city", "City"]
         )
 
-        if selected_predictions.empty:
-            st.info("No classification records for this city.")
+        if city_col:
+
+            city_predictions = predictions[
+                predictions[city_col]
+                .astype(str)
+                .str.lower() == city.lower()
+            ]
+
         else:
 
-            col1, col2 = st.columns(2)
+            city_predictions = predictions.copy()
 
-            col1.metric(
-                "Records Displayed",
-                len(selected_predictions)
+        section_title("Prediction Results")
+
+        st.caption(
+            "Predictions use proxy labels based on scheduled "
+            "trip-frequency categories, not passenger demand."
+        )
+
+        if city_predictions.empty:
+
+            st.info("No prediction records for this city.")
+
+        else:
+
+            st.metric(
+                "Prediction Records",
+                len(city_predictions)
             )
 
-            col2.metric(
-                "Models Compared",
-                "2"
+            rf_col = find_column(
+                city_predictions,
+                [
+                    "RandomForest_Prediction",
+                    "RF_Prediction",
+                    "random_forest_prediction"
+                ]
             )
 
-            st.subheader("Random Forest Predictions")
-
-            rf_counts = (
-                selected_predictions["RandomForest_Prediction"]
-                .value_counts()
-                .rename_axis("Category")
-                .reset_index(name="Records")
+            xgb_col = find_column(
+                city_predictions,
+                [
+                    "XGBoost_Prediction",
+                    "XGB_Prediction",
+                    "xgb_prediction"
+                ]
             )
 
-            fig = px.bar(
-                rf_counts,
-                x="Category",
-                y="Records",
-                color="Category",
-                title="Random Forest Predicted Categories"
-            )
+            if rf_col:
 
-            show_chart(fig)
+                section_title("Random Forest Predictions")
 
-            st.subheader("XGBoost Predictions")
+                rf_counts = (
+                    city_predictions[rf_col]
+                    .value_counts()
+                    .rename_axis("Category")
+                    .reset_index(name="Records")
+                )
 
-            xgb_counts = (
-                selected_predictions["XGBoost_Prediction"]
-                .value_counts()
-                .rename_axis("Category")
-                .reset_index(name="Records")
-            )
+                fig = px.bar(
+                    rf_counts,
+                    x="Category",
+                    y="Records",
+                    color="Category",
+                    title="Random Forest Prediction Distribution"
+                )
 
-            fig = px.bar(
-                xgb_counts,
-                x="Category",
-                y="Records",
-                color="Category",
-                title="XGBoost Predicted Categories"
-            )
+                chart(fig)
 
-            show_chart(fig)
+            if xgb_col:
 
-            st.subheader("Prediction Comparison")
+                section_title("XGBoost Predictions")
+
+                xgb_counts = (
+                    city_predictions[xgb_col]
+                    .value_counts()
+                    .rename_axis("Category")
+                    .reset_index(name="Records")
+                )
+
+                fig = px.bar(
+                    xgb_counts,
+                    x="Category",
+                    y="Records",
+                    color="Category",
+                    title="XGBoost Prediction Distribution"
+                )
+
+                chart(fig)
+
+            section_title("Prediction Records")
 
             st.dataframe(
-                selected_predictions,
+                city_predictions,
                 use_container_width=True
             )
 
-        if not comparison.empty:
-            st.subheader("Model Evaluation Results")
-            st.dataframe(comparison, use_container_width=True)
+    if not comparison.empty:
 
-        st.info(
-            "Predicted categories are based on proxy labels, "
-            "not actual passenger demand or occupancy. "
-            "Prediction confidence scores are not displayed."
-        )
-
-# --------------------------------------------------
-# 11. ROUTE OPTIMIZATION
-# --------------------------------------------------
-
-elif page == "Route Optimization":
-
-    st.title("Route Optimization Suggestions")
-
-    suggestions = load_csv(
-        inference_file("route_review_suggestions.csv")
-    )
-
-    if not suggestions.empty:
-
-        city_suggestions = suggestions[
-            suggestions["City"].astype(str).str.lower() == city
-        ]
-
-        st.subheader("Routes Flagged for Review")
-
-        st.metric(
-            "Routes Requiring Review",
-            len(city_suggestions)
-        )
-
-        st.dataframe(
-            city_suggestions,
-            use_container_width=True
-        )
-
-        if "Review_Reason" in city_suggestions.columns:
-
-            reason_counts = (
-                city_suggestions["Review_Reason"]
-                .value_counts()
-                .rename_axis("Reason")
-                .reset_index(name="Routes")
-            )
-
-            fig = px.bar(
-                reason_counts,
-                x="Reason",
-                y="Routes",
-                title="Route Review Reasons"
-            )
-
-            show_chart(fig)
-
-    else:
-        st.warning("Route review suggestions not found.")
-
-    st.divider()
-
-    st.subheader("Simulated Schedule Adjustments")
-
-    simulated = load_csv(
-        inference_file(f"{city}_simulated_routes.csv")
-    )
-
-    if not simulated.empty:
-
-        st.write(
-            "The following values represent hypothetical schedule "
-            "adjustments created in Module 6."
-        )
-
-        if {"Original_Trips", "Simulated_Trips"}.issubset(
-            simulated.columns
-        ):
-
-            original = simulated["Original_Trips"].sum()
-            proposed = simulated["Simulated_Trips"].sum()
-
-            col1, col2 = st.columns(2)
-
-            col1.metric(
-                "Original Scheduled Trips",
-                f"{original:,.0f}"
-            )
-
-            col2.metric(
-                "Simulated Scheduled Trips",
-                f"{proposed:,.0f}",
-                delta=f"{proposed - original:,.0f}"
-            )
-
-            chart_data = pd.DataFrame({
-                "Scenario": ["Current", "Simulated"],
-                "Scheduled Trips": [original, proposed]
-            })
-
-            fig = px.bar(
-                chart_data,
-                x="Scenario",
-                y="Scheduled Trips",
-                color="Scenario",
-                title="Current vs Simulated Scheduled Trips"
-            )
-
-            show_chart(fig)
-
-        st.dataframe(simulated, use_container_width=True)
-
-    else:
-        st.warning("Simulated route data not found.")
-
-    st.caption(
-        "These are hypothetical scenarios. Merge/split changes "
-        "and real-world service improvements have not been validated."
-    )
-
-# --------------------------------------------------
-# 12. CURRENT VS SIMULATED METRICS
-# --------------------------------------------------
-
-elif page == "Metrics Comparison":
-
-    st.title("Current vs Simulated Results")
-
-    comparison = load_csv(
-        inference_file("simulation_comparison.csv")
-    )
-
-    if comparison.empty:
-        st.warning("Simulation comparison file not found.")
-    else:
-
-        st.subheader("Six-City Comparison")
+        section_title("Model Evaluation")
 
         st.dataframe(
             comparison,
             use_container_width=True
         )
 
-        selected = comparison[
-            comparison["City"].astype(str).str.lower() == city
-        ]
+        model_col = find_column(
+            comparison,
+            ["Model", "model"]
+        )
+
+        if model_col:
+
+            metric_cols = [
+                c for c in comparison.columns
+                if c.lower() in [
+                    "accuracy",
+                    "precision",
+                    "recall",
+                    "f1_score",
+                    "f1"
+                ]
+            ]
+
+            if metric_cols:
+
+                plot_df = comparison[
+                    [model_col] + metric_cols
+                ].copy()
+
+                plot_df[metric_cols] = plot_df[metric_cols].apply(
+                    pd.to_numeric,
+                    errors="coerce"
+                )
+
+                plot_df = plot_df.dropna(
+                    subset=metric_cols,
+                    how="all"
+                )
+
+                if not plot_df.empty:
+
+                    long_df = plot_df.melt(
+                        id_vars=model_col,
+                        value_vars=metric_cols,
+                        var_name="Metric",
+                        value_name="Score"
+                    )
+
+                    long_df = long_df.dropna(
+                        subset=["Score"]
+                    )
+
+                    fig = px.bar(
+                        long_df,
+                        x="Metric",
+                        y="Score",
+                        color=model_col,
+                        barmode="group",
+                        title="Model Performance Comparison"
+                    )
+
+                    chart(fig)
+
+    st.info(
+        "The classification labels are proxy categories based on "
+        "scheduled service frequency. They do not represent "
+        "passenger demand or overcrowding."
+    )
+
+# =========================================================
+# 11. ROUTE OPTIMIZATION
+# =========================================================
+
+elif page == "Route Optimization":
+
+    st.title("Route Optimization Review")
+
+    review_file = get_inference(
+        "route_review_suggestions.csv"
+    )
+
+    if not review_file.empty:
+
+        city_col = find_column(
+            review_file,
+            ["City", "city"]
+        )
+
+        if city_col:
+
+            city_review = review_file[
+                review_file[city_col]
+                .astype(str)
+                .str.lower() == city.lower()
+            ]
+
+        else:
+
+            city_review = review_file.copy()
+
+        section_title("Routes Flagged for Review")
+
+        st.metric(
+            "Routes for Review",
+            len(city_review)
+        )
+
+        st.dataframe(
+            city_review,
+            use_container_width=True
+        )
+
+    else:
+
+        st.warning("Route review file not found.")
+
+    st.markdown("---")
+
+    section_title("Simulated Schedule Adjustments")
+
+    simulated = get_inference(
+        f"{city}_simulated_routes.csv"
+    )
+
+    if simulated.empty:
+
+        st.warning("Simulated dataset not found.")
+
+    else:
+
+        st.caption(
+            "These values are hypothetical schedule adjustments."
+        )
+
+        original_col = find_column(
+            simulated,
+            ["Original_Trips"]
+        )
+
+        simulated_col = find_column(
+            simulated,
+            ["Simulated_Trips"]
+        )
+
+        if original_col and simulated_col:
+
+            original_total = simulated[original_col].sum()
+            simulated_total = simulated[simulated_col].sum()
+
+            c1, c2 = st.columns(2)
+
+            c1.metric(
+                "Original Scheduled Trips",
+                f"{original_total:,.0f}"
+            )
+
+            c2.metric(
+                "Simulated Scheduled Trips",
+                f"{simulated_total:,.0f}",
+                delta=f"{simulated_total-original_total:,.0f}"
+            )
+
+            chart_df = pd.DataFrame({
+                "Scenario": ["Current", "Simulated"],
+                "Scheduled Trips": [
+                    original_total,
+                    simulated_total
+                ]
+            })
+
+            fig = px.bar(
+                chart_df,
+                x="Scenario",
+                y="Scheduled Trips",
+                color="Scenario",
+                title="Current vs Simulated Schedule"
+            )
+
+            chart(fig)
+
+        st.dataframe(
+            simulated,
+            use_container_width=True
+        )
+
+    st.info(
+        "Simulated changes are hypothetical. They are not "
+        "validated real-world service improvements."
+    )
+
+# =========================================================
+# 12. METRICS COMPARISON
+# =========================================================
+
+elif page == "Metrics Comparison":
+
+    st.title("Current vs Simulated Results")
+
+    comparison = get_inference(
+        "simulation_comparison.csv"
+    )
+
+    if comparison.empty:
+
+        st.warning("Comparison dataset not found.")
+
+    else:
+
+        section_title("Six-City Comparison")
+
+        st.dataframe(
+            comparison,
+            use_container_width=True
+        )
+
+        city_col = find_column(
+            comparison,
+            ["City", "city"]
+        )
+
+        if city_col:
+
+            selected = comparison[
+                comparison[city_col]
+                .astype(str)
+                .str.lower() == city.lower()
+            ]
+
+        else:
+
+            selected = pd.DataFrame()
 
         if not selected.empty:
 
             row = selected.iloc[0]
 
-            st.subheader(f"{city.title()} Metrics")
+            st.markdown("---")
 
-            col1, col2 = st.columns(2)
+            section_title(f"{city.title()} Metrics")
 
-            col1.metric(
-                "Original Routes",
-                f"{int(row['Original_Routes']):,}"
+            original_routes = find_column(
+                comparison,
+                ["Original_Routes"]
             )
 
-            col2.metric(
-                "Simulated Routes",
-                f"{int(row['Simulated_Routes']):,}"
+            simulated_routes = find_column(
+                comparison,
+                ["Simulated_Routes"]
             )
 
-            col3, col4 = st.columns(2)
-
-            col3.metric(
-                "Original Scheduled Trips",
-                f"{row['Original_Scheduled_Trips']:,.0f}"
+            original_trips = find_column(
+                comparison,
+                ["Original_Scheduled_Trips"]
             )
 
-            col4.metric(
-                "Simulated Scheduled Trips",
-                f"{row['Simulated_Scheduled_Trips']:,.0f}",
-                delta=(
-                    f"{row['Simulated_Scheduled_Trips'] - row['Original_Scheduled_Trips']:,.0f}"
+            simulated_trips = find_column(
+                comparison,
+                ["Simulated_Scheduled_Trips"]
+            )
+
+            if original_routes and simulated_routes:
+
+                c1, c2 = st.columns(2)
+
+                c1.metric(
+                    "Original Routes",
+                    f"{row[original_routes]:,.0f}"
                 )
+
+                c2.metric(
+                    "Simulated Routes",
+                    f"{row[simulated_routes]:,.0f}"
+                )
+
+            if original_trips and simulated_trips:
+
+                c3, c4 = st.columns(2)
+
+                c3.metric(
+                    "Original Scheduled Trips",
+                    f"{row[original_trips]:,.0f}"
+                )
+
+                c4.metric(
+                    "Simulated Scheduled Trips",
+                    f"{row[simulated_trips]:,.0f}",
+                    delta=f"{row[simulated_trips]-row[original_trips]:,.0f}"
+                )
+
+        original_col = find_column(
+            comparison,
+            ["Original_Scheduled_Trips"]
+        )
+
+        simulated_col = find_column(
+            comparison,
+            ["Simulated_Scheduled_Trips"]
+        )
+
+        if city_col and original_col and simulated_col:
+
+            section_title("Scheduled Trips Across Cities")
+
+            chart_df = comparison[
+                [city_col, original_col, simulated_col]
+            ].copy()
+
+            chart_df[original_col] = pd.to_numeric(
+                chart_df[original_col],
+                errors="coerce"
             )
 
-        st.subheader("Scheduled Trips Across Cities")
+            chart_df[simulated_col] = pd.to_numeric(
+                chart_df[simulated_col],
+                errors="coerce"
+            )
 
-        chart_df = comparison.melt(
-            id_vars="City",
-            value_vars=[
-                "Original_Scheduled_Trips",
-                "Simulated_Scheduled_Trips"
-            ],
-            var_name="Scenario",
-            value_name="Scheduled Trips"
-        )
+            long_df = chart_df.melt(
+                id_vars=city_col,
+                value_vars=[
+                    original_col,
+                    simulated_col
+                ],
+                var_name="Scenario",
+                value_name="Scheduled Trips"
+            )
 
-        fig = px.bar(
-            chart_df,
-            x="City",
-            y="Scheduled Trips",
-            color="Scenario",
-            barmode="group",
-            title="Current vs Simulated Scheduled Trips"
-        )
+            fig = px.bar(
+                long_df,
+                x=city_col,
+                y="Scheduled Trips",
+                color="Scenario",
+                barmode="group",
+                title="Current vs Simulated Scheduled Trips"
+            )
 
-        show_chart(fig)
+            chart(fig)
 
         st.info(
-            "A decrease in scheduled trips alone does not prove "
-            "that service quality or route efficiency improved."
+            "Reducing scheduled trips alone does not prove that "
+            "service quality or efficiency has improved."
         )
 
-# --------------------------------------------------
+# =========================================================
 # 13. ABOUT
-# --------------------------------------------------
+# =========================================================
 
 elif page == "About":
 
@@ -867,14 +1229,18 @@ elif page == "About":
     ### Project Objective
 
     RouteRanker is an AI-powered public transit route
-    analysis and optimization project.
+    analysis and optimization platform.
 
-    ### Technologies Used
+    It integrates dataset analysis, route profiling,
+    machine learning clustering, classification predictions,
+    route review suggestions and hypothetical simulations.
+
+    ### Technologies
 
     - Python
     - Pandas
     - Scikit-learn
-    - K-Means Clustering
+    - K-Means
     - DBSCAN
     - Random Forest
     - XGBoost
@@ -887,7 +1253,7 @@ elif page == "About":
     2. Feature Engineering
     3. Exploratory Data Analysis
     4. Data Preprocessing
-    5. Model Development and Evaluation
+    5. Machine Learning
     6. Model Inference and Route Optimization
     7. Frontend and Interactive Dashboard
 
@@ -897,12 +1263,13 @@ elif page == "About":
 
     ### Important Limitations
 
-    - GTFS scheduled trips do not represent passenger counts.
+    - Scheduled trips are not actual passenger counts.
     - Clusters do not automatically indicate efficiency.
-    - Classification categories use proxy labels.
-    - Schedule adjustments are hypothetical simulations.
-    - Route merging and splitting require further geographical
-      and operational validation.
+    - Classification uses proxy labels.
+    - Simulations are hypothetical.
+    - Route merging and splitting require additional evidence.
     """)
 
-    st.success("RouteRanker Dashboard | Module 7")
+    st.success(
+        "RouteRanker | Transit Intelligence Platform"
+    )
